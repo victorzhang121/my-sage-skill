@@ -247,4 +247,4 @@ MIT License — 自由使用、修改和分发。
 
 ## 📮 联系
 
-如有问题或建议，欢迎提 Issue：https://github.com/[你的用户名]/sage-ai-skill/issues
+如有问题或建议，欢迎提 Issue：https://github.com/victorzhang121/sage-ai-skill/issues
