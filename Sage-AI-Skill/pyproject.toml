@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sage-ai-skill"
+version = "1.0.0"
+description = "Sage AI Reading Companion - 书境 AI 阅读助手（思想解毒 · 偏好发现 · 书单生成 · 陪读对话）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "BookSphere 书境 Team" },
+]
+maintainers = [
+    { name = "Your Name", email = "your.email@example.com" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+keywords = [
+    "ai", "reading", "books", "recommendation", "fastapi",
+    "qwen", "booksphere", "reading-companion", "antidote"
+]
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "sqlalchemy>=2.0.0",
+    "pydantic>=2.0.0",
+    "httpx>=0.25.0",
+    "python-multipart>=0.0.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "httpx>=0.25.0",  # for testing FastAPI
+    "ruff>=0.1.0",
+    "black>=23.0",
+]
+db-postgresql = [
+    "psycopg2-binary>=2.9.0",
+]
+db-mysql = [
+    "pymysql>=1.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/[your-username]/sage-ai-skill"
+Repository = "https://github.com/[your-username]/sage-ai-skill.git"
+"Bug Tracker" = "https://github.com/[your-username]/sage-ai-skill/issues"
+Documentation = "https://github.com/[your-username]/sage-ai-skill#readme"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.black]
+line-length = 120
+target-version = ["py310"]
