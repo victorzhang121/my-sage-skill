@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage — 书境 AI 助手</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/nav.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  ::selection { background: var(--accent); color: #fff; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  body { font-family: "Noto Serif SC", "Source Han Serif SC", serif; background: var(--paper); color: var(--ink); line-height: 1.7; padding-top: 64px; transition: background var(--transition), color var(--transition); }
+
+  /* 登录遮罩 */
+  .auth-overlay { position: fixed; inset: 0; background: rgba(26,26,46,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .auth-overlay.hidden { display: none; }
+  .auth-box { background: var(--card-bg); border-radius: 20px; padding: 48px 40px; width: 400px; max-width: 90vw; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .auth-logo { text-align: center; margin-bottom: 32px; }
+  .auth-logo-icon { font-size: 48px; margin-bottom: 8px; }
+  .auth-logo h2 { font-size: 22px; color: var(--ink); }
+  .auth-logo p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 28px; border-bottom: 2px solid var(--border); }
+  .auth-tab { flex: 1; text-align: center; padding: 10px; font-size: 15px; cursor: pointer; border: none; background: none; font-family: inherit; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+  .auth-tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .auth-field { margin-bottom: 16px; }
+  .auth-field label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
+  .auth-field input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s; }
+  .auth-field input:focus { border-color: var(--accent); }
+  .auth-submit { width: 100%; padding: 14px; background: var(--ink); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; margin-top: 8px; transition: background 0.2s; }
+  .auth-submit:hover { background: var(--accent); }
+  .auth-submit:disabled { background: #ccc; cursor: not-allowed; }
+  .auth-error { color: var(--red); font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
+  .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-secondary); }
+  .auth-switch a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .auth-switch a:hover { text-decoration: underline; }
+  .auth-guest { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-secondary); }
+  .auth-guest a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .auth-guest a:hover { text-decoration: underline; }
+
+  /* 主布局 */
+  .main { flex: 1; display: grid; grid-template-columns: 280px 1fr; max-width: 1200px; width: 100%; margin: 0 auto; overflow: hidden; padding: 0 24px 60px; }
+
+  /* 左侧边栏 */
+  .sidebar { background: var(--card-bg); border-right: 1px solid var(--warm); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .sidebar-title { font-size: 12px; color: var(--text-secondary); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; font-family: sans-serif; padding: 0 8px; }
+  .mode-btn { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; border: none; background: none; cursor: pointer; font-size: 14px; font-family: inherit; color: var(--text-card); text-align: left; transition: all 0.2s; width: 100%; }
+  .mode-btn:hover { background: var(--warm); }
+  .mode-btn.active { background: var(--ink); color: var(--paper); }
+  .mode-btn .icon { font-size: 18px; }
+  .mode-btn .desc { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+
+  /* 书籍快捷选择 */
+  .book-select-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--warm); }
+  .book-select-section label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 8px; padding: 0 8px; }
+  .book-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; background: var(--card-bg); outline: none; color: var(--ink); }
+  .book-select:focus { border-color: var(--accent); }
+
+  /* 模式说明 */
+  .mode-hint { margin-top: auto; padding: 16px; background: var(--warm); border-radius: 10px; font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+  /* 聊天区 */
+  .chat-area { display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header { padding: 16px 28px; border-bottom: 1px solid var(--warm); display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .chat-header h2 { font-size: 16px; font-weight: 600; }
+  .chat-header .mode-label { font-size: 12px; padding: 4px 12px; border-radius: 20px; background: var(--warm); color: var(--text-muted); font-family: sans-serif; }
+  .history-tag { font-size: 11px; color: var(--green); background: #e8f5e9; padding: 3px 8px; border-radius: 6px; font-family: sans-serif; }
+
+  /* 消息区域 */
+  .messages { flex: 1; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* 欢迎消息 */
+  .welcome { text-align: center; padding: 60px 40px; color: var(--text-secondary); flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .welcome-icon { font-size: 64px; margin-bottom: 16px; }
+  .welcome h3 { font-size: 20px; color: var(--text-muted); margin-bottom: 8px; font-weight: normal; }
+  .welcome p { font-size: 14px; max-width: 400px; line-height: 1.7; }
+
+  /* 消息气泡 */
+  .msg { display: flex; gap: 12px; max-width: 80%; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .msg.user .msg-avatar { background: var(--accent); color: white; }
+  .msg.sage .msg-avatar { background: var(--ink); color: var(--accent2); }
+  .msg-content { background: var(--card-bg); border-radius: 14px; padding: 14px 18px; border: 1px solid var(--border); font-size: 14px; line-height: 1.7; max-width: 100%; }
+  .msg.user .msg-content { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .msg.sage .msg-content { white-space: pre-wrap; }
+  .msg-time { font-size: 11px; color: var(--text-muted); margin-top: 4px; padding: 0 4px; font-family: sans-serif; }
+
+  /* 推荐书卡片 */
+  .antidote-card { background: linear-gradient(135deg, #eef2fb, #f5f0e8); border-radius: 10px; padding: 16px; margin-top: 12px; border: 1px solid var(--border); }
+  .antidote-card .ac-title { font-size: 13px; color: var(--accent); font-weight: 600; margin-bottom: 6px; }
+  .antidote-card .ac-book { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .antidote-card .ac-author { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .antidote-card .ac-reason { font-size: 13px; color: var(--text-card); line-height: 1.6; }
+
+  /* 真实书籍推荐卡片 */
+  .real-books-section { margin-top: 16px; }
+  .real-books-title { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; font-family: sans-serif; display: flex; align-items: center; gap: 6px; }
+  .real-books-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+  .real-book-card { display: flex; gap: 10px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-decoration: none; color: var(--ink); max-width: 200px; transition: all 0.2s; }
+  .real-book-card:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,0.08); transform: translateY(-2px); }
+  .rb-cover { width: 48px; height: 68px; object-fit: cover; border-radius: 4px; flex-shrink: 0; background: var(--warm); }
+  .rb-no-cover { width: 48px; height: 68px; border-radius: 4px; background: var(--warm); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .rb-info { flex: 1; min-width: 0; }
+  .rb-title { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rb-author { font-size: 11px; color: var(--text-muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .rb-year { font-size: 11px; color: var(--text-secondary); margin-top: 3px; font-family: sans-serif; }
+  .rb-loading { font-size: 12px; color: var(--text-muted); padding: 8px 0; font-family: sans-serif; }
+
+  /* 加载 */
+  .typing { display: flex; gap: 12px; align-items: center; padding: 4px 0; }
+  .typing-dots { display: flex; gap: 4px; }
+  .typing-dots span { width: 8px; height: 8px; border-radius: 50%; background: #ccc; animation: bounce 1.2s infinite; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+
+  /* 输入区 */
+  .input-area { padding: 16px 28px 24px; border-top: 1px solid var(--warm); background: var(--card-bg); flex-shrink: 0; }
+  .input-box { display: flex; gap: 12px; align-items: flex-end; border: 1.5px solid var(--border); border-radius: 14px; padding: 12px 16px; background: var(--card-bg); transition: border-color 0.2s; }
+  .input-box:focus-within { border-color: var(--accent); }
+  .input-box textarea { flex: 1; border: none; outline: none; font-size: 15px; font-family: inherit; resize: none; background: transparent; line-height: 1.6; max-height: 120px; overflow-y: auto; }
+  .input-box textarea::placeholder { color: var(--text-secondary); }
+  .send-btn { width: 40px; height: 40px; border-radius: 10px; background: var(--ink); color: white; border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; flex-shrink: 0; }
+  .send-btn:hover { background: var(--accent); }
+  .send-btn:disabled { background: #ccc; cursor: not-allowed; }
+  .input-hint { font-size: 12px; color: var(--text-secondary); margin-top: 8px; padding: 0 4px; font-family: sans-serif; }
+
+  /* toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; padding: 10px 20px; border-radius: 10px; font-size: 14px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- 登录遮罩 -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🧙</div>
+      <h2>书境 · Sage</h2>
+      <p>你的阅读智者 · 思想解毒师</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="showTab('login')">登录</button>
+      <button class="auth-tab" id="tabRegister" onclick="showTab('register')">注册</button>
+    </div>
+
+    <!-- 登录表单 -->
+    <div id="formLogin">
+      <div class="auth-field">
+        <label>用户名</label>
+        <input type="text" id="loginUsername" placeholder="输入用户名" autocomplete="username">
+      </div>
+      <div class="auth-field">
+        <label>密码</label>
+        <input type="password" id="loginPassword" placeholder="输入密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+      </div>
+      <button class="auth-submit" id="loginBtn" onclick="login()">登录</button>
+      <div class="auth-error" id="loginError"></div>
+      <div class="auth-guest">
+        <a onclick="skipAuth()">游客模式（不保存对话历史）</a>
+      </div>
+    </div>
+
+    <!-- 注册表单 -->
+    <div id="formRegister" style="display:none">
+      <div class="auth-field">
+        <label>用户名</label>
+        <input type="text" id="regUsername" placeholder="设置用户名（3-20位）" autocomplete="username">
+      </div>
+      <div class="auth-field">
+        <label>邮箱</label>
+        <input type="email" id="regEmail" placeholder="用于找回密码（可选）" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label>密码</label>
+        <input type="password" id="regPassword" placeholder="设置密码（至少6位）" autocomplete="new-password" onkeydown="if(event.key==='Enter')register()">
+      </div>
+      <button class="auth-submit" id="regBtn" onclick="register()">注册</button>
+      <div class="auth-error" id="regError"></div>
+      <div class="auth-switch">
+        已有账号？<a onclick="showTab('login')">去登录</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 导航栏 -->
+<nav>
+  <a href="index.html" class="nav-logo">
+    <span class="nav-logo-icon">📖</span>
+    书境 <span>BookSphere</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="index.html">首页</a></li>
+    <li><a href="books.html">书籍库</a></li>
+    <li><a href="forum.html">论坛</a></li>
+    <li><a href="search.html">全球搜索</a></li>
+    <li><a href="sage.html" class="active">Sage AI</a></li>
+  </ul>
+  <div class="nav-right">
+    <a href="index.html" class="sage-back-btn">← 返回首页</a>
+    <button class="clear-btn" onclick="clearHistory()">🗑️ 清空对话</button>
+    <div class="nav-user" id="userInfo" style="display:none;">
+      <span class="username" id="userName"></span>
+      <button class="logout-btn" onclick="logout()">退出</button>
+    </div>
+    <div class="nav-guest" id="navGuest">
+      <a onclick="showAuth()">登录/注册</a>
+    </div>
+    <button id="themeToggle" class="theme-btn" onclick="toggleTheme()" title="切换主题"></button>
+  </div>
+</nav>
+
+<!-- 主布局 -->
+<div class="main">
+  <!-- 左侧边栏 -->
+  <div class="sidebar">
+    <div class="sidebar-title">🧙 模式选择</div>
+
+    <button class="mode-btn active" onclick="setMode('antidote', this)">
+      <span class="icon">💊</span>
+      <div>
+        思想解毒
+        <div class="desc">读完书感到困惑？找解药</div>
+      </div>
+    </button>
+
+    <button class="mode-btn" onclick="setMode('prefer', this)">
+      <span class="icon">🔍</span>
+      <div>
+        偏好发现
+        <div class="desc">你喜欢什么类型的书？</div>
+      </div>
+    </button>
+
+    <button class="mode-btn" onclick="setMode('list', this)">
+      <span class="icon">📋</span>
+      <div>
+        书单生成
+        <div class="desc">某个主题的系统阅读路线</div>
+      </div>
+    </button>
+
+    <button class="mode-btn" onclick="setMode('read', this)">
+      <span class="icon">📖</span>
+      <div>
+        陪读对话
+        <div class="desc">深入讨论一本书的内容</div>
+      </div>
+    </button>
+
+    <!-- 书籍快捷选择 -->
+    <div class="book-select-section">
+      <label>📚 当前在读（可选）</label>
+      <select class="book-select" id="currentBook" onchange="updateSystemPrompt()">
+        <option value="">— 不选择 —</option>
+        <option value="存在与时间">存在与时间</option>
+        <option value="查拉图斯特拉如是说">查拉图斯特拉如是说</option>
+        <option value="尼采全集">尼采全集</option>
+        <option value="被讨厌的勇气">被讨厌的勇气</option>
+        <option value="活出生命的意义">活出生命的意义</option>
+        <option value="道德经">道德经</option>
+        <option value="庄子">庄子</option>
+        <option value="人类简史">人类简史</option>
+        <option value="百年孤独">百年孤独</option>
+      </select>
+    </div>
+
+    <!-- 模式说明 -->
+    <div class="mode-hint" id="modeHint">
+      💊 <strong>思想解毒</strong>：告诉我你读完哪本书感到困惑，或者描述你的思想状态，我来为你推荐解药书。
+    </div>
+  </div>
+
+  <!-- 聊天区 -->
+  <div class="chat-area">
+    <div class="chat-header">
+      <h2>🧙 Sage</h2>
+      <span class="mode-label" id="modeLabel">💊 思想解毒</span>
+      <span class="history-tag" id="historyTag" style="display:none">📜 历史记录已加载</span>
+    </div>
+
+    <!-- 消息列表 -->
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🧙</div>
+        <h3>我是 Sage，你的阅读智者</h3>
+        <p>选择左侧模式，然后告诉我你的困惑、偏好或想讨论的书。我会用全球书籍知识为你解答。</p>
+      </div>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="input-area">
+      <div class="input-box">
+        <textarea id="userInput" rows="1" placeholder="输入你的问题……" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">↑</button>
+      </div>
+      <div class="input-hint" id="inputHint">按 Enter 发送 · Shift+Enter 换行</div>
+    </div>
+  </div>
+</div>
+
+<!-- toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== 配置 ==========
+const API_KEY = 'sk-796d51f65fa94fa98be35548d55b6d7e';
+const API_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+const MODEL = 'qwen-plus';
+const BACKEND = 'http://127.0.0.1:8001';  // 后端地址
+
+// ========== 状态 ==========
+let currentMode = 'antidote';
+let conversationHistory = [];
+let isLoading = false;
+let isLoggedIn = false;
+let currentUser = null;
+
+// ========== 初始化 ==========
+(function init() {
+  const token = localStorage.getItem('bs_token');
+  const user = localStorage.getItem('bs_user');
+  if (token && user) {
+    currentUser = JSON.parse(user);
+    isLoggedIn = true;
+    showApp();
+    loadHistory();
+  } else {
+    document.getElementById('authOverlay').classList.remove('hidden');
+  }
+})();
+
+// ========== 登录/注册 ==========
+function showTab(tab) {
+  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+  document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+  document.getElementById('formLogin').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('formRegister').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('regError').textContent = '';
+}
+
+async function login() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!username || !password) { document.getElementById('loginError').textContent = '请填写用户名和密码'; return; }
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = '登录中…';
+  try {
+    const res = await fetch(`${BACKEND}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '登录失败');
+    localStorage.setItem('bs_token', data.access_token);
+    localStorage.setItem('bs_user', JSON.stringify({ username }));
+    currentUser = { username };
+    isLoggedIn = true;
+    showApp();
+    loadHistory();
+    toast('登录成功！');
+  } catch (e) {
+    document.getElementById('loginError').textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '登录';
+  }
+}
+
+async function register() {
+  const username = document.getElementById('regUsername').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  if (!username || username.length < 3) { document.getElementById('regError').textContent = '用户名至少3位'; return; }
+  if (!password || password.length < 6) { document.getElementById('regError').textContent = '密码至少6位'; return; }
+
+  const btn = document.getElementById('regBtn');
+  btn.disabled = true; btn.textContent = '注册中…';
+  try {
+    const res = await fetch(`${BACKEND}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '注册失败');
+    localStorage.setItem('bs_token', data.access_token);
+    localStorage.setItem('bs_user', JSON.stringify({ username }));
+    currentUser = { username };
+    isLoggedIn = true;
+    showApp();
+    toast('注册成功！');
+  } catch (e) {
+    document.getElementById('regError').textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '注册';
+  }
+}
+
+function skipAuth() {
+  isLoggedIn = false;
+  showApp();
+}
+
+function logout() {
+  localStorage.removeItem('bs_token');
+  localStorage.removeItem('bs_user');
+  isLoggedIn = false;
+  currentUser = null;
+  conversationHistory = [];
+  document.getElementById('authOverlay').classList.remove('hidden');
+  document.getElementById('userInfo').style.display = 'none';
+  document.getElementById('messages').innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-icon">🧙</div>
+      <h3>我是 Sage，你的阅读智者</h3>
+      <p>选择左侧模式，然后告诉我你的困惑、偏好或想讨论的书。</p>
+    </div>`;
+  document.getElementById('historyTag').style.display = 'none';
+}
+
+function showApp() {
+  document.getElementById('authOverlay').classList.add('hidden');
+  if (currentUser) {
+    document.getElementById('userInfo').style.display = 'flex';
+    document.getElementById('userName').textContent = currentUser.username;
+  }
+  document.getElementById('inputHint').textContent =
+    isLoggedIn ? '按 Enter 发送 · Shift+Enter 换行 · 对话已同步到云端' : '按 Enter 发送 · Shift+Enter 换行 · 游客模式（不保存历史）';
+}
+
+// ========== 历史记录（登录用户） ==========
+async function loadHistory() {
+  if (!isLoggedIn) return;
+  try {
+    const res = await fetch(`${BACKEND}/sage/history`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('bs_token')}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.history && data.history.length > 0) {
+      // 渲染历史消息
+      data.history.forEach(item => {
+        if (item.role === 'user') addMessageDirect('user', item.content, item.created_at);
+        else if (item.role === 'assistant') addMessageDirect('sage', item.content, item.created_at);
+      });
+      document.getElementById('welcome').style.display = 'none';
+      document.getElementById('historyTag').style.display = 'inline';
+    }
+  } catch (e) {
+    // 后端没开，不影响前端
+  }
+}
+
+function addMessageDirect(role, content, isoTime) {
+  const msgs = document.getElementById('messages');
+  const time = isoTime ? new Date(isoTime) : new Date();
+  const t = `${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+  const msgId = 'msg-' + (++msgCounter);
+
+  let extra = '';
+  if (role === 'sage' && content.includes('📖')) {
+    extra = parseAntidoteCard(content);
+  }
+
+  const html = `
+    <div class="msg ${role}" id="${msgId}">
+      <div class="msg-avatar">${role === 'user' ? '😊' : '🧙'}</div>
+      <div>
+        <div class="msg-content">${escapeHtml(content)}</div>
+        ${extra}
+        <div class="msg-time">${t}</div>
+      </div>
+    </div>`;
+  msgs.insertAdjacentHTML('beforeend', html);
+  if (role === 'sage') enrichWithBooks(msgId, content);
+}
+
+// ========== 模式切换 ==========
+function setMode(mode, el) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('modeLabel').textContent = el.querySelector('.icon').textContent + ' ' + el.querySelector('div').textContent.split('\n')[0];
+  document.getElementById('modeHint').innerHTML = MODE_HINTS[mode];
+}
+
+// ========== 更新系统提示 ==========
+function updateSystemPrompt() {
+  const book = document.getElementById('currentBook').value;
+  if (book) {
+    addMessageDirect('user', `我正在读《${book}》。`);
+    setTimeout(() => sendMessage(true), 100);
+  }
+}
+
+// ========== 构建系统提示 ==========
+const MODE_HINTS = {
+  antidote: '💊 <strong>思想解毒</strong>：告诉我你读完哪本书感到困惑，或者描述你的思想状态，我来为你推荐解药书。',
+  prefer: '🔍 <strong>偏好发现</strong>：告诉我你喜欢的书或作者，我来发现你的阅读画像，推荐同类书籍。',
+  list: '📋 <strong>书单生成</strong>：告诉我你想深入了解某个主题，我来为你规划系统阅读路线。',
+  read: '📖 <strong>陪读对话</strong>：选一本书，然后在下方输入你的问题或想法，我们来深入讨论。'
+};
+
+function buildSystemPrompt() {
+  const book = document.getElementById('currentBook').value;
+  const mode = {
+    antidote: `你是「书境」的 AI 助手 Sage，专注于书籍推荐和阅读指导。
+
+【核心能力：思想解毒】
+当用户读完某本书感到困惑、焦虑或迷茫时，你能够：
+1. 识别用户的思想状态（如虚无主义焦虑、存在危机、意义感缺失等）
+2. 推荐真正能「接住」这种状态的解药书
+3. 解释为什么这本书能帮助用户——不是简单地「轻松一下」，而是真正在思想上给予支撑
+
+【回答风格】
+- 温暖但深刻，不敷衍
+- 给出具体书名和作者（可以是哲学、心理学、文学等）
+- 解释这本书的核心思想如何对应用户的困惑
+- 适当引用书中的观点或金句
+
+【格式要求】
+每次推荐解药书时，用以下格式：
+📖 推荐书籍：《书名》— 作者
+💊 解毒原因：[2-3句话解释为什么这本书能帮助用户]
+
+**重要**：书名必须用【《》】括起来，这是为了让系统自动提取并显示真实书籍封面和作者信息。`,
+    prefer: `你是「书境」的 AI 助手 Sage，专注于发现用户的阅读偏好和推荐书籍。
+
+【核心能力】
+通过对话了解用户的阅读喜好：
+- 喜欢什么类型的书（哲学/文学/心理/历史等）
+- 喜欢的写作风格（思辨型/叙事型/学术型等）
+- 阅读目的（求知/治愈/成长/消遣等）
+- 排斥什么类型的书
+
+【回答风格】
+- 先倾听，不要急于推荐
+- 问一些启发性的问题来了解用户
+- 逐渐给出有针对性的推荐
+- 解释为什么这些书适合用户的偏好`,
+    list: `你是「书境」的 AI 助手 Sage，专注于为用户规划系统阅读路线。
+
+【核心能力】
+根据用户想深入的主题，生成循序渐进的书单：
+- 入门书（轻松好读，建立兴趣）
+- 进阶书（系统学习，深入理解）
+- 高阶书（挑战自我，触达前沿）
+- 补充阅读（跨学科视角、经典延伸）
+
+【书单格式】
+1. 📗 入门：《书名》— 作者 | 为什么先读这本
+2. 📙 进阶：《书名》— 作者 | 在入门基础上如何深入
+3. 📕 高阶：《书名》— 作者 | 挑战性阅读，触达核心
+4. 📚 补充：《书名》— 作者 | 扩展视野
+
+【原则】
+- 总量控制在 6-10 本
+- 按难度排序
+- 每本说明阅读理由
+- 注明可选vs必读
+- **重要**：所有书名必须用【《》】括起来，方便系统提取真实数据`,
+    read: `你是「书境」的 AI 助手 Sage，专注于陪用户深度阅读和讨论一本书。
+
+【核心能力】
+- 解答用户关于书中内容的疑问
+- 帮助用户理解书中的难点
+- 引导用户思考书中的观点
+- 连接书中的思想与用户的生活
+- 适当延伸相关主题
+
+【回答风格】
+- 针对性强，围绕用户选的书
+- 引用书中的原文或观点
+- 用生活化的例子解释抽象概念
+- 鼓励用户思考，不给标准答案
+- 可以提出问题让用户继续思考`
+  };
+
+  let prompt = mode[currentMode];
+  if (book) {
+    prompt += `\n\n【当前阅读书籍】用户正在读《${book}》，请在适当时候提及或结合这本书进行讨论。`;
+  }
+  return prompt;
+}
+
+// ========== 发送消息 ==========
+async function sendMessage(isAuto = false) {
+  const input = document.getElementById('userInput');
+  const text = isAuto ? '' : input.value.trim();
+
+  if (!isAuto && !text) return;
+  if (isLoading) return;
+
+  if (!isAuto) {
+    const now = new Date();
+    const t = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+    addMessageDom('user', text, t);
+    input.value = '';
+    input.style.height = 'auto';
+  }
+
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('welcome').style.display = 'none';
+
+  const typingId = addTyping();
+
+  try {
+    const messages = [
+      { role: 'system', content: buildSystemPrompt() },
+      ...conversationHistory
+    ];
+
+    // 通过后端存档（登录用户）
+    if (isLoggedIn && !isAuto) {
+      fetch(`${BACKEND}/sage/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('bs_token')}`
+        },
+        body: JSON.stringify({ role: 'user', content: text || '' })
+      }).catch(() => {});
+    }
+
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: messages,
+        temperature: 0.8,
+        max_tokens: 1500
+      })
+    });
+
+    const data = await res.json();
+    removeTyping(typingId);
+
+    if (data.error) {
+      addMessageDom('sage', `抱歉，Sage 暂时无法回答：${data.error.message || '请稍后重试。'}`, null);
+    } else {
+      const reply = data.choices[0].message.content;
+      const userContent = text || (conversationHistory.length > 0 ? conversationHistory[conversationHistory.length - 1]?.content : '');
+      conversationHistory.push({ role: 'user', content: userContent });
+      conversationHistory.push({ role: 'assistant', content: reply });
+      addMessageDom('sage', reply, null);
+
+      // 存档 AI 回复（登录用户）
+      if (isLoggedIn) {
+        fetch(`${BACKEND}/sage/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('bs_token')}`
+          },
+          body: JSON.stringify({ role: 'assistant', content: reply })
+        }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    removeTyping(typingId);
+    addMessageDom('sage', '网络错误，请检查网络连接后重试。', null);
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  scrollBottom();
+}
+
+// ========== 消息渲染 ==========
+let msgCounter = 0;
+function addMessageDom(role, content, timeStr) {
+  const msgs = document.getElementById('messages');
+  const time = timeStr || `${new Date().getHours().toString().padStart(2,'0')}:${new Date().getMinutes().toString().padStart(2,'0')}`;
+  const msgId = 'msg-' + (++msgCounter);
+
+  let extra = '';
+  if (role === 'sage' && content.includes('📖')) {
+    extra = parseAntidoteCard(content);
+  }
+
+  const html = `
+    <div class="msg ${role}" id="${msgId}">
+      <div class="msg-avatar">${role === 'user' ? '😊' : '🧙'}</div>
+      <div>
+        <div class="msg-content">${escapeHtml(content)}</div>
+        ${extra}
+        <div class="msg-time">${time}</div>
+      </div>
+    </div>`;
+  msgs.insertAdjacentHTML('beforeend', html);
+
+  if (role === 'sage') {
+    enrichWithBooks(msgId, content);
+  }
+
+  scrollBottom();
+}
+
+// ========== 从回复中提取书名并搜索真实数据 ==========
+async function enrichWithBooks(msgId, content) {
+  const matches = [...content.matchAll(/《([^》]+)》/g)];
+  if (matches.length === 0) return;
+
+  const titles = matches.map(m => m[1].trim()).slice(0, 5);
+  const msgEl = document.getElementById(msgId);
+  if (!msgEl) return;
+
+  const sectionId = 'books-' + msgId;
+  const sectionEl = document.createElement('div');
+  sectionEl.className = 'real-books-section';
+  sectionEl.id = sectionId;
+  sectionEl.innerHTML = `<div class="real-books-title">真实书籍数据加载中……</div><div class="real-books-grid"><div class="rb-loading">🔍 正在从全球数据库搜索中……</div></div>`;
+  msgEl.querySelector('.msg-content').parentElement.appendChild(sectionEl);
+
+  const results = await Promise.allSettled(
+    titles.map(title => searchRealBook(title))
+  );
+
+  const validBooks = results
+    .filter(r => r.status === 'fulfilled' && r.value)
+    .map(r => r.value);
+
+  if (validBooks.length === 0) {
+    sectionEl.innerHTML = `<div class="real-books-title">🌐 在 Google Books 中搜索这些书</div>
+      <div class="real-books-grid">${titles.map(t =>
+        `<a class="real-book-card" href="https://books.google.com/books?q=${encodeURIComponent(t)}" target="_blank">
+          <div class="rb-no-cover">📖</div>
+          <div class="rb-info"><div class="rb-title">${t}</div><div class="rb-author">搜索 Google Books →</div></div>
+        </a>`
+      ).join('')}</div>`;
+  } else {
+    sectionEl.innerHTML = `<div class="real-books-title">📚 真实书籍数据（来自 Google Books）</div>
+      <div class="real-books-grid">${validBooks.map(book => `
+        <a class="real-book-card" href="${book.link}" target="_blank">
+          ${book.cover
+            ? `<img class="rb-cover" src="${book.cover}" onerror="this.parentElement.innerHTML=this.parentElement.innerHTML.replace(this.outerHTML, '<div class=\\'rb-no-cover\\'>📖</div>')">`
+            : `<div class="rb-no-cover">📖</div>`
+          }
+          <div class="rb-info">
+            <div class="rb-title">${book.title}</div>
+            <div class="rb-author">${book.author}</div>
+            ${book.year ? `<div class="rb-year">📅 ${book.year}</div>` : ''}
+          </div>
+        </a>
+      `).join('')}</div>`;
+  }
+}
+
+// ========== 搜索真实书籍（Google Books） ==========
+async function searchRealBook(title) {
+  try {
+    const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(title)}&maxResults=1&printType=books`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.items || data.items.length === 0) return null;
+
+    const item = data.items[0];
+    const info = item.volumeInfo;
+    const cover = info.imageLinks
+      ? info.imageLinks.thumbnail.replace('http:', 'https:')
+      : null;
+
+    return {
+      title: info.title || title,
+      author: (info.authors || ['未知作者'])[0],
+      year: info.publishedDate ? info.publishedDate.slice(0, 4) : '',
+      cover,
+      link: info.infoLink || `https://books.google.com/books?q=${encodeURIComponent(title)}`
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseAntidoteCard(text) {
+  const match = text.match(/📖\s*《([^》]+)》\s*[—–-]\s*([^\n📖]+)/);
+  if (match) {
+    const book = match[1].trim();
+    const author = match[2].trim();
+    const afterBook = text.split(match[0])[1] || '';
+    const reasonMatch = afterBook.match(/💊\s*解毒原因[：:]\s*([^\n]+)/);
+    const reason = reasonMatch ? reasonMatch[1].trim() : '这本书能帮助你重新找到意义与方向。';
+    return `
+      <div class="antidote-card">
+        <div class="ac-title">💊 Sage 推荐解药书</div>
+        <div class="ac-book">《${book}》</div>
+        <div class="ac-author">${author}</div>
+        <div class="ac-reason">${reason}</div>
+      </div>`;
+  }
+  return '';
+}
+
+function addTyping() {
+  const id = 'typing-' + Date.now();
+  const html = `<div id="${id}" class="msg sage"><div class="msg-avatar">🧙</div><div><div class="typing"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
+  document.getElementById('messages').insertAdjacentHTML('beforeend', html);
+  scrollBottom();
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function scrollBottom() {
+  const msgs = document.getElementById('messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML.replace(/\n/g, '<br>');
+}
+
+// ========== 清空对话 ==========
+async function clearHistory() {
+  if (conversationHistory.length === 0 && document.querySelectorAll('.msg').length <= 1) return;
+  if (!confirm('确定清空当前对话？')) return;
+  conversationHistory = [];
+  document.getElementById('messages').innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-icon">🧙</div>
+      <h3>我是 Sage，你的阅读智者</h3>
+      <p>选择左侧模式，然后告诉我你的困惑、偏好或想讨论的书。</p>
+    </div>`;
+  document.getElementById('historyTag').style.display = 'none';
+  if (isLoggedIn) {
+    fetch(`${BACKEND}/sage/history`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('bs_token')}` }
+    }).catch(() => {});
+  }
+  toast('对话已清空');
+}
+
+// ========== 键盘事件 ==========
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ========== toast ==========
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+  <script src="theme.js"></script>
+</body>
+</html>
